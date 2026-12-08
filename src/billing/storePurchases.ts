@@ -4,6 +4,8 @@ import { supabase } from '@/integrations/supabase/client';
 import {
   ANDROID_PACKAGE,
   PREMIUM_PRODUCT_IDS,
+  isPremiumProductId,
+  purchaseSkusForStore,
   type BillingInterval,
 } from '@/billing/products';
 import { FALLBACK_PLAN_PRICES, formatYearlyAsMonthly, type PlanPrices } from '@/billing/prices';
@@ -20,6 +22,8 @@ type IapModule = typeof import('react-native-iap');
 
 let connection: Promise<void> | null = null;
 let cachedProducts: ProductSubscription[] = [];
+
+const CATALOG_RETRY_DELAYS_MS = [0, 900, 1800] as const;
 
 async function loadIap(): Promise<IapModule> {
   return import('react-native-iap');
@@ -47,6 +51,31 @@ function productIdFor(interval: BillingInterval): string {
 
 function isSubscription(product: { type?: string }): product is ProductSubscription {
   return product.type === 'subs';
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+function hasPurchaseSkus(products: ProductSubscription[], skus: string[]): boolean {
+  return skus.every((sku) => products.some((product) => product.id === sku));
+}
+
+/** StoreKit/Play often return an empty catalog on the first sandbox hit — retry before failing. */
+async function fetchSubscriptionsWithRetry(
+  iap: IapModule,
+  skus: string[],
+): Promise<ProductSubscription[]> {
+  let last: ProductSubscription[] = [];
+  for (const delayMs of CATALOG_RETRY_DELAYS_MS) {
+    if (delayMs > 0) await sleep(delayMs);
+    const result = await iap.fetchProducts({ skus, type: 'subs' });
+    last = (result ?? []).filter(isSubscription);
+    if (hasPurchaseSkus(last, skus)) return last;
+  }
+  return last;
 }
 
 function offerToken(product: ProductSubscription): string | null {
@@ -120,9 +149,8 @@ export async function reloadPremiumCatalog(): Promise<PremiumCatalog> {
 export async function loadPremiumPrices(): Promise<PlanPrices> {
   if (Platform.OS !== 'ios' && Platform.OS !== 'android') return FALLBACK_PLAN_PRICES;
   const iap = await ensureConnection();
-  const ids = PREMIUM_PRODUCT_IDS[platformKey()];
-  const result = await iap.fetchProducts({ skus: [ids.monthly, ids.annual], type: 'subs' });
-  cachedProducts = (result ?? []).filter(isSubscription);
+  const skus = purchaseSkusForStore(platformKey());
+  cachedProducts = await fetchSubscriptionsWithRetry(iap, skus);
   return pricesFromProducts(cachedProducts);
 }
 
@@ -214,10 +242,7 @@ export async function restorePremiumPurchases(): Promise<boolean> {
   if (Platform.OS !== 'ios' && Platform.OS !== 'android') return false;
   const iap = await ensureConnection();
   const purchases = await iap.getAvailablePurchases({ onlyIncludeActiveItemsIOS: true });
-  const premium = purchases.filter((purchase) =>
-    purchase.productId === PREMIUM_PRODUCT_IDS[platformKey()].monthly ||
-    purchase.productId === PREMIUM_PRODUCT_IDS[platformKey()].annual,
-  );
+  const premium = purchases.filter((purchase) => isPremiumProductId(purchase.productId));
   let active = false;
   for (const purchase of premium) {
     const restored = await syncPurchase(iap, purchase);
@@ -238,7 +263,7 @@ export async function purchasePremium(interval: BillingInterval, userId: string)
   const product = cachedProducts.find((item) => item.id === sku);
   if (!product) {
     throw new Error(
-      'A loja ainda não liberou este plano (premium_mensal_2 / premium_anual_2). Confira a conexão e tente de novo em instantes.',
+      'A loja ainda não liberou este plano. Confira a conexão e toque em Tentar de novo.',
     );
   }
 

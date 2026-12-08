@@ -17,7 +17,7 @@ export const PREMIUM_PRODUCT_IDS = {
 } as const;
 
 /** Legacy IDs kept for entitlement / restore of older purchases. */
-const LEGACY_PREMIUM_PRODUCT_IDS = {
+export const LEGACY_PREMIUM_PRODUCT_IDS = {
   monthly: 'premium_mensal',
   annual: 'premium_anual',
 } as const;
@@ -30,6 +30,12 @@ const PREMIUM_PRODUCT_ID_SET = new Set<string>([
   LEGACY_PREMIUM_PRODUCT_IDS.monthly,
   LEGACY_PREMIUM_PRODUCT_IDS.annual,
 ]);
+
+/** SKUs to query from the store for new purchases (current *_2 only). */
+export function purchaseSkusForStore(store: BillingStore): string[] {
+  const ids = PREMIUM_PRODUCT_IDS[store];
+  return [ids.monthly, ids.annual];
+}
 
 export function isPremiumProductId(productId: string | null | undefined): boolean {
   if (!productId) return false;

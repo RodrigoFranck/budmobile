@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { canSendChat, canSendInFreeConversation, isSubscriptionEntitled } from './entitlement';
 import { formatYearlyAsMonthly } from './prices';
-import { intervalForProductId, isPremiumProductId } from './products';
+import { intervalForProductId, isPremiumProductId, purchaseSkusForStore } from './products';
 
 const now = Date.parse('2026-11-05T12:00:00.000Z');
 
@@ -106,5 +106,7 @@ test('store product ids map to the paywall intervals', () => {
   assert.equal(intervalForProductId('premium_anual_2'), 'annual');
   assert.equal(intervalForProductId('premium_mensal_2'), 'monthly');
   assert.equal(intervalForProductId('premium_anual'), 'annual');
+  assert.deepEqual(purchaseSkusForStore('ios'), ['premium_mensal_2', 'premium_anual_2']);
+  assert.deepEqual(purchaseSkusForStore('android'), ['premium_mensal_2', 'premium_anual_2']);
   assert.equal(formatYearlyAsMonthly(419.9, 'BRL').includes('34,99'), true);
 });
