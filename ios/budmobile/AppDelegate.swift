@@ -43,19 +43,6 @@ public class AppDelegate: ExpoAppDelegate {
     return launched
   }
 
-  public func application(
-    _ application: UIApplication,
-    configurationForConnecting connectingSceneSession: UISceneSession,
-    options: UIScene.ConnectionOptions
-  ) -> UISceneConfiguration {
-    let configuration = UISceneConfiguration(
-      name: "Default Configuration",
-      sessionRole: connectingSceneSession.role
-    )
-    configuration.delegateClass = SceneDelegate.self
-    return configuration
-  }
-
   func startReactNative(in window: UIWindow) {
     guard !didStartReactNative, let factory = reactNativeFactory else {
       return
