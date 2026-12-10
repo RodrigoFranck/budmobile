@@ -159,6 +159,79 @@ function purchasesOf(result: Purchase | Purchase[] | null | undefined): Purchase
   return Array.isArray(result) ? result : [result];
 }
 
+const IOS_PURCHASE_WAIT_MS = 240000;
+
+type IosPurchaseWait = {
+  promise: Promise<Purchase>;
+  cancel: () => void;
+};
+
+function waitForIosPurchase(iap: IapModule, sku: string): IosPurchaseWait {
+  let updated: { remove: () => void } | null = null;
+  let errored: { remove: () => void } | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let settled = false;
+
+  const cleanup = () => {
+    updated?.remove();
+    errored?.remove();
+    if (timer) clearTimeout(timer);
+  };
+
+  const promise = new Promise<Purchase>((resolve, reject) => {
+    const finish = (action: () => void) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      action();
+    };
+
+    updated = iap.purchaseUpdatedListener((purchase) => {
+      if (purchase.productId !== sku) return;
+      finish(() => resolve(purchase));
+    });
+    errored = iap.purchaseErrorListener((error) => {
+      finish(() => {
+        if (error.code === 'user-cancelled') {
+          reject(new PurchaseCancelled());
+          return;
+        }
+        const purchaseError = new Error(error.message || 'Não foi possível concluir a compra.');
+        if (error.code === 'already-owned') {
+          Object.assign(purchaseError, { code: 'already-owned' });
+        }
+        reject(purchaseError);
+      });
+    });
+    timer = setTimeout(() => {
+      finish(() => reject(new Error('A loja não confirmou a compra.')));
+    }, IOS_PURCHASE_WAIT_MS);
+  });
+  void promise.catch(() => undefined);
+
+  return {
+    promise,
+    cancel: () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+    },
+  };
+}
+
+async function confirmPurchases(iap: IapModule, purchases: Purchase[]): Promise<void> {
+  if (purchases.length === 0) {
+    throw new Error('A loja não confirmou a compra.');
+  }
+  for (const purchase of purchases) {
+    const active = await syncPurchase(iap, purchase);
+    await finishPurchase(iap, purchase);
+    if (!active) {
+      throw new Error('A loja confirmou a compra, mas ela não está ativa.');
+    }
+  }
+}
+
 function syncMessage(code: string, fallback: string): string {
   if (code === 'google_play_not_configured') {
     return 'A Play Store ainda não está ligada ao Bud. A assinatura no Android depende dessa configuração.';
@@ -273,30 +346,33 @@ export async function purchasePremium(interval: BillingInterval, userId: string)
     throw new Error('A assinatura ainda não tem um plano ativo na Play Store.');
   }
 
+  const accountId = userId.toLowerCase();
+  const iosWait = Platform.OS === 'ios' ? waitForIosPurchase(iap, sku) : null;
+
   try {
     const result = await iap.requestPurchase({
       type: 'subs',
       request: {
-        apple: { sku, appAccountToken: userId },
+        apple: { sku, appAccountToken: accountId },
         google: {
           skus: [sku],
-          obfuscatedAccountIdAndroid: userId,
+          obfuscatedAccountIdAndroid: accountId,
           subscriptionOffers: token ? [{ sku, offerToken: token }] : [],
         },
       },
     });
-    const purchases = purchasesOf(result);
-    if (purchases.length === 0) {
+    const returned = purchasesOf(result).filter((purchase) => purchase.productId === sku);
+    if (returned.length > 0) {
+      iosWait?.cancel();
+      await confirmPurchases(iap, returned);
+      return;
+    }
+    if (!iosWait) {
       throw new Error('A loja não confirmou a compra.');
     }
-    for (const purchase of purchases) {
-      const active = await syncPurchase(iap, purchase);
-      await finishPurchase(iap, purchase);
-      if (!active) {
-        throw new Error('A loja confirmou a compra, mas ela não está ativa.');
-      }
-    }
+    await confirmPurchases(iap, [await iosWait.promise]);
   } catch (error) {
+    iosWait?.cancel();
     if (error instanceof PurchaseCancelled || isCancelled(error)) {
       throw new PurchaseCancelled();
     }
