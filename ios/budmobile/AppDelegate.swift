@@ -10,6 +10,8 @@ public class AppDelegate: ExpoAppDelegate {
 
   var reactNativeDelegate: ExpoReactNativeFactoryDelegate?
   var reactNativeFactory: RCTReactNativeFactory?
+  var launchOptions: [UIApplication.LaunchOptionsKey: Any]?
+  private var didStartReactNative = false
 
   public override func application(
     _ application: UIApplication,
@@ -26,6 +28,7 @@ public class AppDelegate: ExpoAppDelegate {
     reactNativeDelegate = delegate
     reactNativeFactory = factory
     bindReactNativeFactory(factory)
+    self.launchOptions = launchOptions
 
     FirebaseApp.configure()
 
@@ -33,15 +36,37 @@ public class AppDelegate: ExpoAppDelegate {
     Analytics.setAnalyticsCollectionEnabled(true)
 #endif
 
-#if os(iOS) || os(tvOS)
-    window = UIWindow(frame: UIScreen.main.bounds)
+    let launched = super.application(application, didFinishLaunchingWithOptions: launchOptions)
+    if let window {
+      startReactNative(in: window)
+    }
+    return launched
+  }
+
+  public func application(
+    _ application: UIApplication,
+    configurationForConnecting connectingSceneSession: UISceneSession,
+    options: UIScene.ConnectionOptions
+  ) -> UISceneConfiguration {
+    let configuration = UISceneConfiguration(
+      name: "Default Configuration",
+      sessionRole: connectingSceneSession.role
+    )
+    configuration.delegateClass = SceneDelegate.self
+    return configuration
+  }
+
+  func startReactNative(in window: UIWindow) {
+    guard !didStartReactNative, let factory = reactNativeFactory else {
+      return
+    }
+    didStartReactNative = true
+    self.window = window
     factory.startReactNative(
       withModuleName: "main",
       in: window,
-      launchOptions: launchOptions)
-#endif
-
-    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+      launchOptions: launchOptions
+    )
   }
 
 #if DEBUG

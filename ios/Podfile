@@ -73,11 +73,19 @@ target 'budmobile' do
       :ccache_enabled => ccache_enabled?(podfile_properties),
     )
 
+    deployment_target = podfile_properties['ios.deploymentTarget'] || '15.1'
+    installer.pods_project.build_configurations.each do |config|
+      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = deployment_target
+    end
     installer.pods_project.targets.each do |target|
-      next unless ['livekit-react-native-webrtc', 'livekit-react-native'].include?(target.name)
-
       target.build_configurations.each do |config|
-        config.build_settings['CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES'] = 'YES'
+        if ['livekit-react-native-webrtc', 'livekit-react-native'].include?(target.name)
+          config.build_settings['CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES'] = 'YES'
+        end
+        current = config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'].to_s
+        if current.empty? || current.include?('RECOMMENDED') || current.to_f < deployment_target.to_f
+          config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = deployment_target
+        end
       end
     end
 
