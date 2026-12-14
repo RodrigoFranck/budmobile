@@ -23,7 +23,7 @@ type IapModule = typeof import('react-native-iap');
 let connection: Promise<void> | null = null;
 let cachedProducts: ProductSubscription[] = [];
 
-const CATALOG_RETRY_DELAYS_MS = [0, 900, 1800] as const;
+const CATALOG_RETRY_DELAYS_MS = [0, 900, 1800, 4000, 8000] as const;
 
 async function loadIap(): Promise<IapModule> {
   return import('react-native-iap');

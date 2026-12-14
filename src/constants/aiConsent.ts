@@ -1,14 +1,14 @@
 import { PRIVACY_POLICY_URL } from '@/constants/healthSafety';
 
 /** Bump when disclosure copy or third parties change — forces re-consent. */
-export const AI_THIRD_PARTY_CONSENT_VERSION = 'ai-third-party-2026-11-25';
+export const AI_THIRD_PARTY_CONSENT_VERSION = 'ai-third-party-2026-12-13';
 
 export const AI_THIRD_PARTY_CONSENT_TITLE = 'Uso de inteligência artificial';
 
 export const AI_THIRD_PARTY_CONSENT_BODY =
-  'Para o Bud responder, enviamos o texto das suas mensagens e o contexto do perfil necessário para personalizar as respostas à OpenAI.\n\n' +
-  'No modo de voz, o áudio e/ou a transcrição são processados pela ElevenLabs.\n\n' +
-  'Esses dados são usados só para prestar o serviço a você.';
+  'Para o Bud responder, o texto das suas mensagens e o contexto do perfil necessário para personalizar as respostas são enviados à OpenAI.\n\n' +
+  'No modo de voz, o áudio e a transcrição são enviados à ElevenLabs.\n\n' +
+  'Esses dados servem só para prestar o serviço a você. Nada é enviado antes da autorização abaixo.';
 
 export const AI_THIRD_PARTY_CONSENT_TOGGLE =
   'Autorizo o envio das minhas conversas à OpenAI e, no modo de voz, à ElevenLabs.';

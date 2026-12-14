@@ -10,9 +10,9 @@ export const APP_STORE_REVIEW_NOTES = `Bud Premium IAP (sandbox)
 • Tax category: Fitness and Health; availability: worldwide (not Brazil-only)
 
 AI third-party consent (Guideline 5.1.1 / 5.1.2)
-• During onboarding (first commitment step), the app requires explicit consent naming OpenAI (text) and ElevenLabs (voice), what data is sent, and a link to the Privacy Policy — before the user reaches the main app
-• Existing accounts without consent see a full-screen consent gate after login
-• Privacy Policy: https://falecombud.com.br/legal/privacidade-bud-2026
+• This build requires the consent again. After signing in with the demo account, a full-screen gate appears before the home screen
+• The screen names the data sent (message text and profile context to OpenAI; voice audio and transcript to ElevenLabs), links to the Privacy Policy, and blocks Continue until the permission toggle is on. Nothing is sent before that
+• Privacy Policy: https://falecombud.com.br/legal/privacidade-bud-2026 (names OpenAI and ElevenLabs)
 `;
 
 export const APP_STORE_ASC_CHECKLIST = [
