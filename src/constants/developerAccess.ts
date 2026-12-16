@@ -1,5 +1,4 @@
 const DEVELOPER_EMAILS = new Set([
-  'bpiccoli98@gmail.com',
   'rodrigofranck1990@gmail.com',
 ]);
 
