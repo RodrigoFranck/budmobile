@@ -4,6 +4,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft } from 'lucide-react-native';
 
+import { purchaseFailureCopy, restoreFailureCopy } from '@/billing/purchaseSync';
 import { BudButton, BudIconButton } from '@/components/v3';
 import { PRIVACY_POLICY_URL, TERMS_OF_SERVICE_URL } from '@/constants/healthSafety';
 import { useAppAlert } from '@/contexts/AppAlertContext';
@@ -66,10 +67,7 @@ export default function PaywallScreen() {
       const purchased = await startCheckout(interval);
       if (purchased) afterUnlock();
     } catch (error) {
-      showAlert({
-        title: 'Não foi possível assinar',
-        message: error instanceof Error ? error.message : 'Tente novamente.',
-      });
+      showAlert(purchaseFailureCopy(error));
     } finally {
       setSubmitting(false);
     }
@@ -87,10 +85,7 @@ export default function PaywallScreen() {
         message: 'Quando a assinatura estiver ativa na loja, ela volta para esta conta por aqui.',
       });
     } catch (error) {
-      showAlert({
-        title: 'Não foi possível restaurar',
-        message: error instanceof Error ? error.message : 'Tente novamente.',
-      });
+      showAlert(restoreFailureCopy(error));
     }
   };
 
