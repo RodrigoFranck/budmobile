@@ -3,7 +3,7 @@
     "name": "Bud.",
     "slug": "budmobile",
     "scheme": "com.bud.app",
-    "version": "2.0.36",
+    "version": "2.0.37",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -18,7 +18,7 @@
       "bundleIdentifier": "com.bud.budios",
       "googleServicesFile": "./ios/budmobile/GoogleService-Info.plist",
       "usesAppleSignIn": true,
-      "buildNumber": "47",
+      "buildNumber": "48",
       "associatedDomains": [
         "applinks:falecombud.com.br"
       ],
