@@ -49,7 +49,6 @@
       "package": "com.falecombud.bud",
       "permissions": [
         "POST_NOTIFICATIONS",
-        "READ_MEDIA_IMAGES",
         "RECORD_AUDIO",
         "USE_BIOMETRIC",
         "USE_FINGERPRINT"

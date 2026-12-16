@@ -1,5 +1,6 @@
 import { EncodingType, readAsStringAsync } from 'expo-file-system/legacy';
 import * as ImagePicker from 'expo-image-picker';
+import { Platform } from 'react-native';
 
 import {
   validateChatGalleryImage,
@@ -12,9 +13,11 @@ async function readBase64(uri: string, existing?: string | null): Promise<string
 }
 
 export async function pickChatGalleryImage(): Promise<ChatGalleryImage | null> {
-  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!permission.granted) {
-    throw new Error('Permita o acesso às fotos para escolher da galeria.');
+  if (Platform.OS !== 'android') {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      throw new Error('Permita o acesso às fotos para escolher da galeria.');
+    }
   }
 
   const result = await ImagePicker.launchImageLibraryAsync({
