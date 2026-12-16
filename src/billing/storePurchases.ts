@@ -9,7 +9,10 @@ import {
   type BillingInterval,
 } from '@/billing/products';
 import { FALLBACK_PLAN_PRICES, formatYearlyAsMonthly, type PlanPrices } from '@/billing/prices';
+import { OPEN_PREMIUM_AGAIN_MESSAGE, isRetryableSyncFailure } from '@/billing/purchaseSync';
 import type { ProductSubscription, Purchase } from 'react-native-iap';
+
+export { purchaseFailureCopy, restoreFailureCopy } from '@/billing/purchaseSync';
 
 export class PurchaseCancelled extends Error {
   constructor() {
@@ -24,6 +27,7 @@ let connection: Promise<void> | null = null;
 let cachedProducts: ProductSubscription[] = [];
 
 const CATALOG_RETRY_DELAYS_MS = [0, 900, 1800, 4000, 8000] as const;
+const SYNC_RETRY_DELAYS_MS = [0, 800, 2000] as const;
 
 async function loadIap(): Promise<IapModule> {
   return import('react-native-iap');
@@ -224,12 +228,29 @@ async function confirmPurchases(iap: IapModule, purchases: Purchase[]): Promise<
     throw new Error('A loja não confirmou a compra.');
   }
   for (const purchase of purchases) {
-    const active = await syncPurchase(iap, purchase);
+    const active = await syncPurchaseWithRetry(iap, purchase);
     await finishPurchase(iap, purchase);
     if (!active) {
       throw new Error('A loja confirmou a compra, mas ela não está ativa.');
     }
   }
+}
+
+async function syncPurchaseWithRetry(iap: IapModule, purchase: Purchase): Promise<boolean> {
+  let lastError: Error | null = null;
+  for (let attempt = 0; attempt < SYNC_RETRY_DELAYS_MS.length; attempt += 1) {
+    const wait = SYNC_RETRY_DELAYS_MS[attempt];
+    if (wait > 0) await sleep(wait);
+    try {
+      return await syncPurchase(iap, purchase);
+    } catch (error) {
+      const failure = error instanceof Error ? error : new Error('Não foi possível confirmar a compra com a loja.');
+      lastError = failure;
+      if (!isRetryableSyncFailure(failure.message)) throw failure;
+    }
+  }
+  if (lastError && !isRetryableSyncFailure(lastError.message)) throw lastError;
+  throw new Error(OPEN_PREMIUM_AGAIN_MESSAGE);
 }
 
 function syncMessage(code: string, fallback: string): string {
@@ -318,7 +339,7 @@ export async function restorePremiumPurchases(): Promise<boolean> {
   const premium = purchases.filter((purchase) => isPremiumProductId(purchase.productId));
   let active = false;
   for (const purchase of premium) {
-    const restored = await syncPurchase(iap, purchase);
+    const restored = await syncPurchaseWithRetry(iap, purchase);
     await finishPurchase(iap, purchase);
     active = active || restored;
   }
