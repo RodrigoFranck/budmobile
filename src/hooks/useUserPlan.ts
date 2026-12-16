@@ -11,6 +11,7 @@ import {
   parseFreeChatQuota,
   type FreeChatQuota,
 } from '@/billing/freeQuota';
+import { OPEN_PREMIUM_AGAIN_MESSAGE } from '@/billing/purchaseSync';
 import { FALLBACK_PLAN_PRICES, type PlanPrices } from '@/billing/prices';
 import type { BillingInterval } from '@/billing/products';
 import {
@@ -103,13 +104,13 @@ export function useUserPlan() {
   const [productsLoading, setProductsLoading] = useState(false);
   const [productsError, setProductsError] = useState<string | null>(null);
 
-  const refetch = useCallback(async () => {
+  const refetch = useCallback(async (): Promise<boolean> => {
     if (!userId) {
       setAccess(EMPTY_ACCESS);
       setQuota(EMPTY_FREE_CHAT_QUOTA);
       setStoreProductId(null);
       setIsLoading(false);
-      return;
+      return false;
     }
     const [{ data, error }, nextQuota] = await Promise.all([
       supabase
@@ -119,20 +120,19 @@ export function useUserPlan() {
         .maybeSingle(),
       fetchFreeChatQuota(),
     ]);
-    if (error || !data) {
-      setAccess(EMPTY_ACCESS);
-      setStoreProductId(null);
-    } else {
-      setAccess({
-        planId: data.plan_id,
-        status: data.status,
-        currentPeriodEnd: data.current_period_end,
-        freeConversationId: data.free_conversation_id,
-      });
-      setStoreProductId(data.store_product_id);
-    }
+    const nextAccess: SubscriptionAccess = error || !data
+      ? EMPTY_ACCESS
+      : {
+          planId: data.plan_id,
+          status: data.status,
+          currentPeriodEnd: data.current_period_end,
+          freeConversationId: data.free_conversation_id,
+        };
+    setAccess(nextAccess);
+    setStoreProductId(error || !data ? null : data.store_product_id);
     setQuota(nextQuota);
     setIsLoading(false);
+    return isSubscriptionEntitled(nextAccess);
   }, [userId]);
 
   useEffect(() => {
@@ -256,16 +256,19 @@ export function useUserPlan() {
         if (error instanceof PurchaseCancelled) return false;
         throw error;
       }
-      await refetch();
-      return true;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        if (await refetch()) return true;
+        await new Promise((resolve) => setTimeout(resolve, 400));
+      }
+      throw new Error(OPEN_PREMIUM_AGAIN_MESSAGE);
     },
     [refetch, refreshStoreCatalog, userId],
   );
 
   const restorePurchases = useCallback(async () => {
     const restored = await restorePremiumPurchases();
-    await refetch();
-    return restored || entitled;
+    const opened = await refetch();
+    return restored || opened || entitled;
   }, [entitled, refetch]);
 
   const manageSubscription = useCallback(async () => {

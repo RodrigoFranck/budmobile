@@ -31,6 +31,7 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 
+import { purchaseFailureCopy, restoreFailureCopy } from '@/billing/purchaseSync';
 import { BudButton, BudIconButton, BudRangePicker, BudToggle, VoicePicker } from '@/components/v3';
 import { TOGGLE_SAVE_FAILED_MESSAGE } from '@/components/v3/BudToggle';
 import { AiThirdPartyConsentCopy } from '@/components/privacy/AiThirdPartyConsentCopy';
@@ -716,10 +717,7 @@ export default function OnboardingV3Screen({ replay = false }: { replay?: boolea
         const purchased = await startCheckout(planInterval);
         if (!purchased) return;
       } catch (error) {
-        showAlert({
-          title: 'Não foi possível assinar',
-          message: error instanceof Error ? error.message : 'Tente novamente.',
-        });
+        showAlert(purchaseFailureCopy(error));
         return;
       }
       await finishOnboarding();
@@ -1335,10 +1333,7 @@ export default function OnboardingV3Screen({ replay = false }: { replay?: boolea
                         return undefined;
                       })
                       .catch((error: unknown) => {
-                        showAlert({
-                          title: 'Não foi possível restaurar',
-                          message: error instanceof Error ? error.message : 'Tente novamente.',
-                        });
+                        showAlert(restoreFailureCopy(error));
                       });
                   }}
                 >
