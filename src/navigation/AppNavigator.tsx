@@ -14,7 +14,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { usePushNotifications } from '@/hooks/usePushNotifications';
-import { View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { v3DarkColors, v3LightColors } from '@/theme';
 import AccountDeletedScreen from '@/pages/menu/AccountDeletedScreen';
 import {
@@ -33,13 +33,40 @@ import PsychologicalAssessmentNavigator from '@/navigation/PsychologicalAssessme
 import MainTabs from '@/navigation/MainTabs';
 import AiThirdPartyConsentScreen from '@/pages/privacy/AiThirdPartyConsentScreen';
 import { useAiThirdPartyConsent } from '@/hooks/useAiThirdPartyConsent';
-import { useAppProfileQuery } from '@/hooks/useAppProfileQuery';
+import { useAppProfileQuery, useInvalidateAppProfile } from '@/hooks/useAppProfileQuery';
 import type { RootStackParamList } from '@/types/navigation';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 function BootstrapScreen() {
-  return null;
+  const invalidateProfile = useInvalidateAppProfile();
+  const [attempt, setAttempt] = useState(0);
+  const [slow, setSlow] = useState(false);
+
+  useEffect(() => {
+    setSlow(false);
+    const timer = setTimeout(() => setSlow(true), 8000);
+    return () => clearTimeout(timer);
+  }, [attempt]);
+
+  if (!slow) return null;
+
+  return (
+    <View style={styles.bootstrap}>
+      <Text style={styles.bootstrapTitle}>Não consegui abrir o Bud agora.</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Tentar de novo"
+        onPress={() => {
+          void invalidateProfile();
+          setAttempt((current) => current + 1);
+        }}
+        style={styles.bootstrapRetry}
+      >
+        <Text style={styles.bootstrapRetryLabel}>Tentar de novo</Text>
+      </Pressable>
+    </View>
+  );
 }
 
 export default function AppNavigator() {
@@ -157,4 +184,30 @@ export default function AppNavigator() {
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  bootstrap: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 32,
+    backgroundColor: v3DarkColors.bg,
+  },
+  bootstrapTitle: {
+    color: v3DarkColors.text,
+    fontSize: 18,
+    lineHeight: 24,
+    textAlign: 'center',
+  },
+  bootstrapRetry: {
+    marginTop: 24,
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  bootstrapRetryLabel: {
+    color: v3DarkColors.accent,
+    fontSize: 16,
+    lineHeight: 22,
+  },
+});
 

@@ -24,9 +24,11 @@ async function readBase64(uri: string, existing?: string | null): Promise<string
 }
 
 export async function pickSupportScreenshot(): Promise<SupportScreenshot | null> {
-  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!permission.granted && Platform.OS === 'ios') {
-    throw new Error('Permita o acesso às fotos para anexar um print.');
+  if (Platform.OS !== 'android') {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      throw new Error('Permita o acesso às fotos para anexar um print.');
+    }
   }
 
   const result = await ImagePicker.launchImageLibraryAsync({

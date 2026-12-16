@@ -31,7 +31,7 @@ function ThemedStatusBar() {
 }
 
 export default function App() {
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     'InriaSerif-Regular': require('./assets/fonts/InriaSerif-Regular.ttf'),
     'InriaSerif-Bold': require('./assets/fonts/InriaSerif-Bold.ttf'),
     InstrumentSans: require('./assets/fonts/InstrumentSans-Variable.ttf'),
@@ -87,7 +87,7 @@ export default function App() {
                   <ThemedStatusBar />
                 </AppLockProvider>
               </AppAlertProvider>
-              <BootSplashLayer fontsLoaded={fontsLoaded} />
+              <BootSplashLayer fontsLoaded={fontsLoaded || fontError != null} />
             </BootSplashProvider>
           </ThemeProvider>
         </AuthProvider>
